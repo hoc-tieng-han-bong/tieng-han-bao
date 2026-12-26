@@ -117,6 +117,7 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .rule2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 14px}
 .rule2 div{background:var(--acc-bg);border-radius:12px;padding:10px 14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chip{background:var(--acc-bg);border-radius:10px;padding:5px 12px;font-size:16px}.chip small{color:var(--mute);font-size:13px;margin-left:6px}.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:6px 0 12px}.plan div{background:var(--acc-bg);border-radius:12px;padding:10px;text-align:center}.plan b{display:block}.muc{margin:0 0 12px;line-height:1.6}.muc small{display:block;color:var(--mute);font-size:14px;margin-bottom:4px}
+.trk{font-size:14px;font-weight:500;color:var(--mute);margin-left:8px}.trk .dok{color:var(--ok)}
 .rule2 b{font-size:19px;color:var(--acc2);display:block}
 .dayw{display:flex;flex-direction:column;gap:16px}
 .dayc.stick{position:sticky;top:var(--hh,0px);z-index:10;box-shadow:0 4px 14px rgba(60,40,20,.08);padding:12px 18px}
@@ -129,16 +130,16 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b2"></script>
-<script src="content.js?v=b2"></script>
-<script src="nghe.js?v=b2"></script>
-<link rel="stylesheet" href="lecture.css?v=b2">
-<link rel="stylesheet" href="bai-giang.css?v=b2">
-<script src="bai-giang.js?v=b2"></script>
-<script src="lecture.js?v=b2"></script>
-<link rel="stylesheet" href="home.css?v=b2">
-<script src="lich.js?v=b2"></script>
-<script src="home.js?v=b2"></script>
+<script src="config.js?v=b3"></script>
+<script src="content.js?v=b3"></script>
+<script src="nghe.js?v=b3"></script>
+<link rel="stylesheet" href="lecture.css?v=b3">
+<link rel="stylesheet" href="bai-giang.css?v=b3">
+<script src="bai-giang.js?v=b3"></script>
+<script src="lecture.js?v=b3"></script>
+<link rel="stylesheet" href="home.css?v=b3">
+<script src="lich.js?v=b3"></script>
+<script src="home.js?v=b3"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -471,7 +472,7 @@ function choiceItem(day, part, it, i){
 function renderHw(){
   const main = $('#main');
   if (!DAYS.length) { main.innerHTML = '<section class="card empty"><div class="big">📭</div>Chưa có bài.</section>'; return; }
-  const teach = `<button class="modeb ${isTeacher() ? 'on' : ''}" data-mode="1">${isTeacher() ? '✓ Đang chữa bài, bấm để thoát' : 'Chị chữa bài'}</button>`;
+  const teach = !(LEC().boss && LEC().boss()) ? '' : `<button class="modeb ${isTeacher() ? 'on' : ''}" data-mode="1">${isTeacher() ? '✓ Đang chữa bài, bấm để thoát' : 'Chị chữa bài'}</button>`;
   const day = DAYS.find(d => isOpen('hw:' + d.id));
   main.innerHTML = day ? `<div class="dtopbar"><button class="dback" data-toggle="hw:${day.id}" aria-expanded="true">‹ Tất cả các buổi</button>${teach}</div>${dayHtml(day)}`
     : `<div class="lt"><h1>Bài tập</h1>${teach}</div><div class="days">${[...DAYS].reverse().map(dayHtml).join('')}</div>`;
@@ -538,13 +539,18 @@ function renderListen(){
   if (!LESSONS.length) { main.innerHTML = '<section class="card empty"><div class="big">🎧</div><b>Chưa có bài nghe</b><div class="cnt">Chị sẽ giao khi bắt đầu học giáo trình.</div></section>'; return; }
   let html = '';
   for (const l of LESSONS) for (const t of l.tracks) {
-    html += `<section class="card" id="${t.id}"><div class="kick">${esc(l.name)}</div><h2>${esc(t.name)}</h2>
+    html += `<section class="card" id="${t.id}"><div class="kick">${esc(l.name)}</div><h2>${esc(t.name)} <span class="trk" data-trk="${t.id}">${trkHtml(t)}</span></h2>
       ${t.all ? `<div class="row" style="margin:10px 0 14px"><button class="play" aria-label="Nghe cả bài" data-file="${t.all}">${PLAY}</button><span class="cnt">Nghe cả bài</span></div>` : '<div style="height:10px"></div>'}
       <div class="grid">${t.lines.map((ln, i) => lineItem(t, ln, i)).join('')}</div>
       ${t.qs ? `<h2 style="margin-top:22px">Trả lời câu hỏi</h2><p class="cnt">Nghe cả bài, rồi nghe câu hỏi và viết câu trả lời bằng tiếng Hàn.</p><div class="grid">${t.qs.map((q, i) => qItem(t, q, i)).join('')}</div>` : ''}</section>`;
   }
   main.innerHTML = html;
   mountPads(main);
+}
+// Dấu cho biết track nào đã làm xong
+function trkHtml(t){
+  const ks = t.lines.map((_, i) => `work:L${t.id}-${i}`).concat((t.qs || []).map((_, i) => `work:L${t.id}q${i}`)), n = ks.filter(k => ((get(k) || {}).ink || []).length).length;
+  return n >= ks.length ? '<b class="dok">✓ Đã làm xong</b>' : n ? `Đang làm ${n}/${ks.length} câu` : 'Chưa làm';
 }
 function lineItem(t, ln, i){
   const key = `L${t.id}-${i}`; const w = get('work:' + key) || {};
@@ -637,7 +643,7 @@ function refreshItem(key){
   if (el) el.textContent = heardTxt(key);
 }
 let stripT = null;
-function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab !== 'hw') return; document.querySelectorAll('[data-prog]').forEach(el => { const day = DAYS.find(d => d.id === el.dataset.prog); if (!day) return; el.innerHTML = progHtml(day); });
+function afterInk(){ clearTimeout(stripT); stripT = setTimeout(() => { if (tab === 'li') document.querySelectorAll('[data-trk]').forEach(el => { const t = LESSONS.flatMap(l => l.tracks).find(t => t.id === el.dataset.trk); if (t) el.innerHTML = trkHtml(t); }); if (tab !== 'hw') return; document.querySelectorAll('[data-prog]').forEach(el => { const day = DAYS.find(d => d.id === el.dataset.prog); if (!day) return; el.innerHTML = progHtml(day); });
   document.querySelectorAll('[data-pp]').forEach(el => { const [d, p] = el.dataset.pp.split('|'), day = DAYS.find(x => x.id === d); el.outerHTML = ppHtml(day, day.parts.find(x => x.id === p)); }); spy(true); }, 400); }
 // Mục đang xem: tô cam trong mục lục
 function spy(force){
