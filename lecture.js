@@ -295,7 +295,7 @@ function homeLe(){
 }
 function newLecture(){
   const nums = [...(window.DAYS || []).map(d => +String(d.label).replace(/\D+/g, '') || 0), ...lectures().map(l => l.n)];
-  const l = { id: Date.now().toString(36), n: lectures().length ? Math.max(...lectures().map(l => l.n)) + 1 : Math.max(1, ...nums), date: today(), title: '', pages: [], at: Date.now() };
+  const l = { id: Date.now().toString(36), n: lectures().length ? Math.max(...lectures().map(l => l.n)) + 1 : Math.max(1, ...nums) + ((window.DAYS || []).some(d => d.date === today()) || !(window.DAYS || []).length ? 0 : 1), date: today(), title: '', pages: [], at: Date.now() };
   put('lec:' + l.id, l); return l;
 }
 

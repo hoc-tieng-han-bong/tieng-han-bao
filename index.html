@@ -116,6 +116,7 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .reveal .wko{font-size:20px}
 .rule2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 14px}
 .rule2 div{background:var(--acc-bg);border-radius:12px;padding:10px 14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chip{background:var(--acc-bg);border-radius:10px;padding:5px 12px;font-size:16px}.chip small{color:var(--mute);font-size:13px;margin-left:6px}.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:6px 0 12px}.plan div{background:var(--acc-bg);border-radius:12px;padding:10px;text-align:center}.plan b{display:block}.muc{margin:0 0 12px;line-height:1.6}.muc small{display:block;color:var(--mute);font-size:14px;margin-bottom:4px}
 .rule2 b{font-size:19px;color:var(--acc2);display:block}
 .dayw{display:flex;flex-direction:column;gap:16px}
 .dayc.stick{position:sticky;top:var(--hh,0px);z-index:10;box-shadow:0 4px 14px rgba(60,40,20,.08);padding:12px 18px}
@@ -128,15 +129,16 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b1"></script>
-<script src="content.js?v=b1"></script>
-<link rel="stylesheet" href="lecture.css?v=b1">
-<link rel="stylesheet" href="bai-giang.css?v=b1">
-<script src="bai-giang.js?v=b1"></script>
-<script src="lecture.js?v=b1"></script>
-<link rel="stylesheet" href="home.css?v=b1">
-<script src="lich.js?v=b1"></script>
-<script src="home.js?v=b1"></script>
+<script src="config.js?v=b2"></script>
+<script src="content.js?v=b2"></script>
+<script src="nghe.js?v=b2"></script>
+<link rel="stylesheet" href="lecture.css?v=b2">
+<link rel="stylesheet" href="bai-giang.css?v=b2">
+<script src="bai-giang.js?v=b2"></script>
+<script src="lecture.js?v=b2"></script>
+<link rel="stylesheet" href="home.css?v=b2">
+<script src="lich.js?v=b2"></script>
+<script src="home.js?v=b2"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -235,12 +237,24 @@ function speak(text, rate=0.9){
 }
 let curAudio = null;
 function stopAll(){ if (curAudio) curAudio.pause(); document.querySelectorAll('.play.on').forEach(b => b.classList.remove('on')); }
+// Tiếng nghe của Bảo nằm trong kho riêng, mỗi lần bấm chỉ lấy đúng đoạn cần rồi nhớ lại
+const KHO = window.KHO_NGHE || { at: {} }, khoUrl = {}, LANG = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+function kho(src){
+  return khoUrl[src] || (khoUrl[src] = (async () => {
+    const [n, o, len] = KHO.at[src], r = await fetch(`${CFG.supabaseUrl.replace(/\/$/, '')}/storage/v1/object/authenticated/${CFG.lecture.bucket}/${KHO.path}-${n}.pdf`, { headers: { ...await LEC().headers(), Range: `bytes=${o}-${o + len - 1}` } });
+    if (r.status !== 206 && r.status !== 200) throw new Error('nghe ' + r.status);
+    let d = new Uint8Array(await r.arrayBuffer()); if (r.status === 200 && d.length > len) d = d.subarray(o, o + len); if (d.length !== len) throw new Error('nghe short');
+    return URL.createObjectURL(new Blob([d], { type: 'audio/mpeg' }));
+  })().catch(e => { delete khoUrl[src]; throw e; }));
+}
 function playSrc(src, btn, text, rate){
-  stopAll(); const a = new Audio(src); curAudio = a;
+  const priv = KHO.at[src]; stopAll(); const a = new Audio(priv ? LANG : src); curAudio = a;
   btn && btn.classList.add('on');
-  a.onended = () => btn && btn.classList.remove('on');
-  a.onerror = () => { btn && btn.classList.remove('on'); if (text) speak(text, rate); };
-  a.play().catch(() => {});
+  const off = () => btn && btn.classList.remove('on'), hong = () => { off(); if (text && curAudio === a) speak(text, rate); };
+  const gan = () => { a.onended = off; a.onerror = hong; };
+  if (!priv) { gan(); a.play().catch(() => {}); return; }
+  a.play().catch(() => {}); // mở tiếng ngay lúc bấm, để điện thoại không chặn
+  kho(src).then(u => { if (curAudio !== a) return; gan(); a.src = u; a.play().catch(() => {}); }, hong);
 }
 
 /* ---------- Ô viết tay (bút / chuột / cảm ứng) ---------- */
@@ -476,6 +490,7 @@ function dayHtml(day){
     <div class="tocl">${day.parts.map((p, pi) => `<button data-jump="${day.id}-${p.id}"><b>${pi+1}</b><span>${esc(p.title)}</span>${ppHtml(day, p)}</button>`).join('')}</div></nav>`;
   let html = `<div class="dayw" id="day-${day.id}"><div class="dtitle"><span class="lpill">${esc(day.label)}</span><h1>${esc(day.title)}</h1><p><span>${niceDate(day.date)}</span><span class="dprog" data-prog="${day.id}">${progHtml(day)}</span></p></div><div class="dgrid">${toc}<div class="dmain">
   <section class="card dtop">
+    ${day.goal ? `<p class="muc">${day.book ? `<small>${esc(day.book)}</small>` : ''}<b>Mục tiêu:</b> ${esc(day.goal)}</p>` : ''}
     <div class="hint" style="margin-top:0"><span>▶ Nghe</span><span>🐢 Nghe chậm</span><span>🎤 Nói theo</span></div>
     ${isTeacher() ? `<div class="banner ${sub ? 'ok' : 'wait'}">${sub ? '📬 Em đã nộp lúc ' + fmtTime(sub.at) : 'Em chưa nộp bài.'}</div>${reviewList(day)}` : (sub ? `<div class="banner ok">✓ Đã nộp. Chị sẽ chữa bài.</div>` : '')}
   </section>`;
@@ -493,9 +508,12 @@ function dayHtml(day){
       html += g !== null ? inner + '</div>' : `<div class="${cls}">${inner}</div>`;
     }
     if (part.type === 'inkList') html += `<div class="grid">${part.items.map((it, i) => inkItem(day, part, it, i)).join('')}</div>`;
+    if (part.bank) html += `<div class="chips">${part.bank.map(b => `<span class="chip ko">${esc(b[0])}<small>${esc(b[1])}</small></span>`).join('')}</div>`;
     if (part.type === 'choice') html += `<div class="grid">${part.items.map((it, i) => choiceItem(day, part, it, i)).join('')}</div>`;
     if (part.type === 'compose') {
       const key = `${day.id}-${part.id}`;
+      if (part.plan) html += `<div class="plan">${part.plan.map(x => `<div><b>${esc(x[0])}</b><span class="ko">${esc(x[1])}</span></div>`).join('')}</div>`;
+      if (isTeacher() && part.say) html += `<div class="row" style="margin-bottom:8px"><button class="play" aria-label="Nghe bài mẫu" data-file="audio/tts/${key}.mp3" data-text="${esc(part.say)}">${PLAY}</button><span class="cnt">Nghe bài mẫu</span></div>`;
       html += `<div data-item="${key}" data-name="cả bài"><div class="pad" data-pad="${key}" data-h="620" data-rows="6"></div><div data-ans>${ansBox(part.ans)}</div><div data-tb>${teacherBox(key)}</div></div>`;
     }
     html += '</section>';
@@ -522,7 +540,8 @@ function renderListen(){
   for (const l of LESSONS) for (const t of l.tracks) {
     html += `<section class="card" id="${t.id}"><div class="kick">${esc(l.name)}</div><h2>${esc(t.name)}</h2>
       ${t.all ? `<div class="row" style="margin:10px 0 14px"><button class="play" aria-label="Nghe cả bài" data-file="${t.all}">${PLAY}</button><span class="cnt">Nghe cả bài</span></div>` : '<div style="height:10px"></div>'}
-      <div class="grid">${t.lines.map((ln, i) => lineItem(t, ln, i)).join('')}</div></section>`;
+      <div class="grid">${t.lines.map((ln, i) => lineItem(t, ln, i)).join('')}</div>
+      ${t.qs ? `<h2 style="margin-top:22px">Trả lời câu hỏi</h2><p class="cnt">Nghe cả bài, rồi nghe câu hỏi và viết câu trả lời bằng tiếng Hàn.</p><div class="grid">${t.qs.map((q, i) => qItem(t, q, i)).join('')}</div>` : ''}</section>`;
   }
   main.innerHTML = html;
   mountPads(main);
@@ -532,11 +551,22 @@ function lineItem(t, ln, i){
   const open = w.open || isTeacher();
   return `<div class="line" data-item="${key}" data-name="câu ${i+1}">
     <div class="row"><span class="n">${i+1}</span><button class="play" aria-label="Nghe câu ${i+1}" data-file="${ln.a}" data-count="${key}">${PLAY}</button>
-      <span class="cnt" data-heard>${heardTxt(key)}</span><span class="sp"></span>
+      ${ln.sp ? `<b class="ko">${t.test ? 'Câu ' : ''}${esc(ln.sp)}</b>` : ''}<span class="cnt" data-heard>${heardTxt(key)}</span><span class="sp"></span>
+      <button class="btn mic" data-rec="${key}">🎤 Nói theo</button><button class="btn" data-myrec="${key}" ${recs[key] ? '' : 'hidden'}>▶ Giọng em</button>
       <button class="btn" data-open="${key}">${open ? '🙈 Che' : '👀 Xem chữ'}</button></div>
     ${open ? `<div style="margin-top:6px"><div class="kotxt ko">${esc(ln.ko)}</div>${ln.vi ? `<div class="vi">${esc(ln.vi)}</div>` : ''}</div>` : ''}
+    <div class="pad" data-pad="${key}" data-h="${t.test ? 330 : 190}" data-rows="${t.test ? 2 : 1}"></div>
+    ${w.spoken ? `<p class="cnt ko">Lần nói trước: “${esc(w.spoken.text)}”, khớp ${esc(w.spoken.score)}%</p>` : ''}<div data-tb>${teacherBox(key)}</div>
+  </div>`;
+}
+function qItem(t, q, i){
+  const key = `L${t.id}q${i}`;
+  return `<div class="line" data-item="${key}" data-name="câu hỏi ${i+1}">
+    <div class="row"><span class="n">${i+1}</span><button class="play" aria-label="Nghe câu hỏi ${i+1}" data-file="audio/tts/q-${t.id}-${i}.mp3" data-text="${esc(q.q)}" data-count="${key}">${PLAY}</button>
+      <span class="kotxt ko">${esc(q.q)}</span><span class="cnt" data-heard>${heardTxt(key)}</span></div>
+    <div class="vi" style="margin-top:4px">${esc(q.vi)}</div>
     <div class="pad" data-pad="${key}" data-h="190" data-rows="1"></div>
-    <div data-tb>${teacherBox(key)}</div>
+    <div data-ans>${ansBox(q.ans)}</div><div data-tb>${teacherBox(key)}</div>
   </div>`;
 }
 
@@ -656,7 +686,7 @@ document.addEventListener('click', e => {
     playSrc(`audio/tts/${day.id}-${pid}-${i}${slow ? '-slow' : ''}.mp3`, b.classList.contains('play') ? b : null, it.say, slow ? 0.6 : 0.9);
     count(b.dataset.count); return;
   }
-  if (b.dataset.file) { playSrc(b.dataset.file, b); count(b.dataset.count); return; }
+  if (b.dataset.file) { playSrc(b.dataset.file, b, b.dataset.text, 0.85); count(b.dataset.count); return; }
   if (b.dataset.choose) {
     if (isTeacher()) return;
     const key = b.dataset.choose; put('work:' + key, { ...(get('work:' + key) || {}), choice: b.dataset.val, at: Date.now() });
@@ -690,12 +720,12 @@ document.addEventListener('input', e => {
 function homeInfo(){
   const day = DAYS[DAYS.length - 1], Lx = window.Lecture || {}, tasks = [];
   const openHw = d => { history.pushState(null, '', '#bai-tap'); history.pushState({ d: d.id }, '', '#bai-tap'); tab = 'hw'; showDay(d.id); };
-  if (day) { const [a, b] = progress(day), ok = !!submitted(day.id); tasks.push({ name: 'Bài tập ' + day.label, sub: ok ? 'Đã nộp' : a >= b ? 'Làm xong rồi, nhớ nộp bài nhé' : String(day.title).replace(/^[\uac00-\ud7a3\s]+:\s*/, '') , num: `${a}/${b} câu`, pct: ok ? 1 : a / b * .999, ok, btn: a >= b ? 'Nộp bài' : 'Làm bài tập', go: () => openHw(day) }); }
+  if (day) { const [a, b] = progress(day), ok = !!submitted(day.id); tasks.push({ name: 'Bài tập ' + day.label, sub: ok ? 'Đã nộp' : a >= b ? 'Làm xong rồi, nhớ nộp bài nhé' : String(day.title).replace(/^[\uac00-\ud7a3\s‘’]+[:·]\s*/, '') , num: `${a}/${b} câu`, pct: ok ? 1 : a / b * .999, ok, btn: a >= b ? 'Nộp bài' : 'Làm bài tập', go: () => openHw(day) }); }
   const w = Lx.signed && Lx.signed() && Lx.work && Lx.work();
   if (w) tasks.push({ name: 'Sách bài tập Buổi ' + w.n, sub: w.ok ? 'Đã nộp' : w.done >= w.total ? 'Làm xong rồi, nhớ nộp bài nhé' : 'Các trang chị đã giao', num: `${w.done}/${w.total} trang`, pct: w.ok ? 1 : w.done / w.total * .999, ok: w.ok, btn: w.done >= w.total ? 'Nộp bài' : 'Làm bài tập', go: () => visit('wb', 'sach-bai-tap') });
   return { tasks, task: tasks.find(x => !x.ok) || (VOCAB.length ? { btn: 'Ôn từ vựng', go: () => visit('vo', 'tu-vung') } : { btn: 'Xem bài giảng', go: () => visit('le', 'bai-giang') }), due: window.Lich ? Lich.due() : '' };
 }
-window.HwIn = () => pull(); window.HwOut = () => { mode = 'S'; S.data = {}; try { localStorage.removeItem(LS); } catch (e) {} };
+window.HwIn = () => { if (tab === 'hw' || tab === 'li') render(); pull().then(() => { if (tab === 'hw' || tab === 'li') render(); }); }; window.HwOut = () => { mode = 'S'; S.data = {}; try { localStorage.removeItem(LS); } catch (e) {} };
 window.HomeSync = () => { if (tab === 'ho') Home.update(homeInfo()); };
 
 /* ---------- Tab, chế độ, PIN ---------- */
@@ -705,7 +735,7 @@ function render(){
   for (const k in pads) delete pads[k];
   const keep = active && active.dataset.item; setActive(null);
   renderStrip();
-  const lx = tab === 'le' || tab === 'wb'; $('#strip').hidden = lx;
+  const lx = tab === 'le' || tab === 'wb' || (S.remote && !vao() && tab !== 'ho' && tab !== 'vo'); $('#strip').hidden = lx;
   if (ho) { $('#main').innerHTML = ''; $('#penbar').hidden = true; document.body.classList.remove('pen'); Home.show(homeInfo()); return; }
   if (lx) Lecture.render($('#main'), tab); else if (tab === 'hw') renderHw(); else if (tab === 'li') renderListen(); else renderVocab();
   if (keep) setActive(document.querySelector(`#main [data-item="${CSS.escape(keep)}"]`));
