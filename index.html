@@ -118,6 +118,7 @@ h2{font-size:19px;margin:0 0 4px;display:flex;align-items:center;gap:8px}
 .rule2 div{background:var(--acc-bg);border-radius:12px;padding:10px 14px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chip{background:var(--acc-bg);border-radius:10px;padding:5px 12px;font-size:16px}.chip small{color:var(--mute);font-size:13px;margin-left:6px}.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:6px 0 12px}.plan div{background:var(--acc-bg);border-radius:12px;padding:10px;text-align:center}.plan b{display:block}.muc{margin:0 0 12px;line-height:1.6}.muc small{display:block;color:var(--mute);font-size:14px;margin-bottom:4px}
 .trk{font-size:14px;font-weight:500;color:var(--mute);margin-left:8px}.trk .dok{color:var(--ok)}
+.sai{margin-top:12px}.sai div{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .rule2 b{font-size:19px;color:var(--acc2);display:block}
 .dayw{display:flex;flex-direction:column;gap:16px}
 .dayc.stick{position:sticky;top:var(--hh,0px);z-index:10;box-shadow:0 4px 14px rgba(60,40,20,.08);padding:12px 18px}
@@ -130,16 +131,16 @@ section.card[id]{scroll-margin-top:calc(var(--hh,0px) + 120px)}
 #toTop.show{display:grid;place-items:center}
 [hidden]{display:none!important}
 </style>
-<script src="config.js?v=b4"></script>
-<script src="content.js?v=b4"></script>
-<script src="nghe.js?v=b4"></script>
-<link rel="stylesheet" href="lecture.css?v=b4">
-<link rel="stylesheet" href="bai-giang.css?v=b4">
-<script src="bai-giang.js?v=b4"></script>
-<script src="lecture.js?v=b4"></script>
-<link rel="stylesheet" href="home.css?v=b4">
-<script src="lich.js?v=b4"></script>
-<script src="home.js?v=b4"></script>
+<script src="config.js?v=b5"></script>
+<script src="content.js?v=b5"></script>
+<script src="nghe.js?v=b5"></script>
+<link rel="stylesheet" href="lecture.css?v=b5">
+<link rel="stylesheet" href="bai-giang.css?v=b5">
+<script src="bai-giang.js?v=b5"></script>
+<script src="lecture.js?v=b5"></script>
+<link rel="stylesheet" href="home.css?v=b5">
+<script src="lich.js?v=b5"></script>
+<script src="home.js?v=b5"></script>
 </head>
 <body>
 <header><div class="hin">
@@ -388,12 +389,12 @@ function teacherBox(key, auto){
   if (!isTeacher()) {
     if (!m.v && !m.note) return '';
     const lab = {ok:'Đúng', half:'Gần đúng', bad:'Sai'}[m.v] || '';
-    return `<div class="mark">${lab ? `<span class="verdict v-${m.v}">Chị chấm: ${lab}</span>` : ''}${m.note ? `<div class="tnote">${esc(m.note)}</div>` : ''}</div>`;
+    return `<div class="mark">${lab ? `<span class="verdict v-${m.v}">${m.may ? 'Chấm' : 'Chị chấm'}: ${lab}</span>` : ''}${m.note ? `<div class="tnote">${esc(m.note)}</div>` : ''}</div>`;
   }
   return `<div class="mark" data-mark="${key}">
     <div class="row">${auto ? '' : ['ok','half','bad'].map(v => `<button class="btn red ${m.v === v ? 'sel' : ''}" data-v="${v}">${{ok:'✓ Đúng',half:'Gần đúng',bad:'✗ Sai'}[v]}</button>`).join('')}
     <label class="cnt row" style="gap:6px"><input type="checkbox" data-rv ${m.rv ? 'checked' : ''} style="width:18px;height:18px"> Ôn lại</label></div>
-    <textarea data-note placeholder="Ghi chú cho em…">${esc(m.note || '')}</textarea></div>`;
+    ${m.may ? '<span class="cnt" data-may>Máy chấm, chị sửa được</span>' : ''}<textarea data-note placeholder="Ghi chú cho em…">${esc(m.note || '')}</textarea></div>`;
 }
 function ansBox(text){ return isTeacher() ? `<div class="ans ko"><b>Đáp án</b>${esc(text)}</div>` : ''; }
 
@@ -459,7 +460,7 @@ function inkItem(day, part, it, i){
 function choiceItem(day, part, it, i){
   const key = `${day.id}-${part.id}-${i}`;
   const w = get('work:' + key) || {};
-  const st = w.choice ? (!isTeacher() ? 'pick' : w.choice === it.ans ? 'ok' : 'bad') : '';
+  const st = isTeacher() || submitted(day.id) ? (w.choice === it.ans ? 'ok' : w.choice || !isTeacher() ? 'bad' : '') : w.choice ? 'pick' : ''; // nộp rồi mới hiện đúng sai
   return `<div data-item="${key}"><div class="q ${st}">
     <span class="n">${i+1}</span>
     ${it.say ? `<button class="play" aria-label="Nghe câu ${i+1}" data-say="${day.id}|${part.id}|${i}">${PLAY}</button>` : ''}
@@ -493,7 +494,7 @@ function dayHtml(day){
   <section class="card dtop">
     ${day.goal ? `<p class="muc">${day.book ? `<small>${esc(day.book)}</small>` : ''}<b>Mục tiêu:</b> ${esc(day.goal)}</p>` : ''}
     <div class="hint" style="margin-top:0"><span>▶ Nghe</span><span>🐢 Nghe chậm</span><span>🎤 Nói theo</span></div>
-    ${isTeacher() ? `<div class="banner ${sub ? 'ok' : 'wait'}">${sub ? '📬 Em đã nộp lúc ' + fmtTime(sub.at) : 'Em chưa nộp bài.'}</div>${reviewList(day)}` : (sub ? `<div class="banner ok">✓ Đã nộp. Chị sẽ chữa bài.</div>` : '')}
+    ${isTeacher() ? `<div class="banner ${sub ? 'ok' : 'wait'}">${sub ? '📬 Em đã nộp lúc ' + fmtTime(sub.at) : 'Em chưa nộp bài.'}</div>${reviewList(day)}` : (sub ? resHtml(day) : '')}
   </section>`;
   day.parts.forEach((part, pi) => {
     html += `<section class="card dpart" id="${day.id}-${part.id}"><h2><span class="n">${pi+1}</span>${esc(part.title)}</h2>${part.note ? `<p class="cnt">${esc(part.note)}</p>` : ''}`;
@@ -524,6 +525,17 @@ function dayHtml(day){
       ? `<span class="row">${sub ? `<button class="btn" data-reopen="${day.id}">Cho em sửa lại</button>` : ''}<button class="btn tprimary" style="min-height:48px;padding:0 20px" data-graded="${day.id}">${get('graded:' + day.id) ? '✓ Đã chữa xong' : 'Chữa xong'}</button></span>`
       : `<button class="btn primary" data-submit="${day.id}" ${sub ? 'disabled' : ''}>${sub ? '✓ Đã nộp' : '📤 Nộp bài ' + esc(day.label)}</button>`}</div></div></div></div>`;
   return html;
+}
+// Kết quả hiện ngay khi nộp: câu chọn trang tự so, câu viết lấy phần đã chấm
+function resHtml(day){
+  let ok = 0, all = 0, wrote = 0, seen = 0; const bad = [];
+  for (const p of day.parts) (p.type === 'compose' ? [null] : p.items).forEach((it, i) => {
+    const k = `${day.id}-${p.id}` + (it ? '-' + i : ''), m = get('mark:' + k) || {}, name = `${p.title}${it ? ', câu ' + (i + 1) : ''}`;
+    if (p.type === 'choice') { all++; if ((get('work:' + k) || {}).choice === it.ans) ok++; else bad.push([k, name]); }
+    else { wrote++; if (m.v) seen++; if (m.v === 'bad' || m.v === 'half') bad.push([k, name]); }
+  });
+  const t = []; if (all) t.push(`Câu chọn đáp án: đúng <b>${ok}/${all}</b>.`); if (wrote) t.push(seen ? `Câu viết: đã chấm <b>${seen}/${wrote}</b>.` : get('graded:' + day.id) ? 'Câu viết: chị đã chữa.' : 'Câu viết: đang chờ chấm.');
+  return `<div class="banner ok">✓ Đã nộp. ${t.join(' ')}</div>${bad.length ? `<div class="sai"><b>Câu cần xem lại (${bad.length})</b><div>${bad.map(([k, n]) => `<button class="btn" data-goto="${k}">${esc(n)}</button>`).join('')}</div></div>` : ''}`;
 }
 function reviewList(day){
   const rows = [];
@@ -695,7 +707,8 @@ document.addEventListener('click', e => {
   if (b.dataset.file) { playSrc(b.dataset.file, b, b.dataset.text, 0.85); count(b.dataset.count); return; }
   if (b.dataset.choose) {
     if (isTeacher()) return;
-    const key = b.dataset.choose; put('work:' + key, { ...(get('work:' + key) || {}), choice: b.dataset.val, at: Date.now() });
+    const key = b.dataset.choose; if (submitted(key.split('-')[0])) return; // đã nộp thì không đổi đáp án
+    put('work:' + key, { ...(get('work:' + key) || {}), choice: b.dataset.val, at: Date.now() });
     const [d, pid, i] = key.split('-'); const day = DAYS.find(x => x.id === d); const part = day.parts.find(p => p.id === pid);
     b.closest('[data-item]').outerHTML = choiceItem(day, part, part.items[+i], +i); afterInk(); return;
   }
@@ -710,8 +723,9 @@ document.addEventListener('click', e => {
     }
     return;
   }
-  if (b.dataset.v) { const box = b.closest('[data-mark]'); const k = 'mark:' + box.dataset.mark; const m = get(k) || {}; const v = m.v === b.dataset.v ? null : b.dataset.v; put(k, { ...m, v }); box.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('sel', x.dataset.v === v)); return; }
+  if (b.dataset.v) { const box = b.closest('[data-mark]'); const k = 'mark:' + box.dataset.mark; const m = get(k) || {}; const v = m.v === b.dataset.v ? null : b.dataset.v; put(k, { ...m, v, may: undefined }); box.querySelector('[data-may]')?.remove(); box.querySelectorAll('[data-v]').forEach(x => x.classList.toggle('sel', x.dataset.v === v)); return; }
   if (b.dataset.submit) { if (b.dataset.confirm) { put('submit:' + b.dataset.submit, { at: Date.now() }); render(); } else { b.dataset.confirm = 1; b.textContent = 'Bấm lần nữa để nộp'; } return; }
+  if (b.dataset.goto) { const el = document.querySelector(`#main [data-item="${CSS.escape(b.dataset.goto)}"]`); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
   if (b.dataset.reopen) { put('submit:' + b.dataset.reopen, null); render(); return; }
   if (b.dataset.graded) { const k = 'graded:' + b.dataset.graded; put(k, get(k) ? null : { at: Date.now() }); render(); return; }
 });
@@ -719,7 +733,7 @@ document.addEventListener('change', e => {
   if (e.target.matches('[data-rv]')) { const k = 'mark:' + e.target.closest('[data-mark]').dataset.mark; put(k, { ...(get(k) || {}), rv: e.target.checked }); }
 });
 document.addEventListener('input', e => {
-  if (e.target.matches('[data-note]')) { const k = 'mark:' + e.target.closest('[data-mark]').dataset.mark; put(k, { ...(get(k) || {}), note: e.target.value }); }
+  if (e.target.matches('[data-note]')) { const k = 'mark:' + e.target.closest('[data-mark]').dataset.mark; put(k, { ...(get(k) || {}), note: e.target.value, may: undefined }); }
 });
 
 /* ---------- Trang đầu ---------- */

@@ -325,7 +325,7 @@ function homeWb(){
   h += `<p class="lsum">${T() ? 'Bảo đã nộp' : 'Em đã nộp'} <b>${ok}</b> trên ${tot} trang được giao</p>`;
   return h + '<div class="lrows">' + shown.map(a => { const d = doneP(a), s = sent(a), n = a.pages.length;
     return `<div class="lrow wrow"><button class="lopen" data-l="work" data-id="${a.id}"><span class="lpill">${a.n ? 'Buổi ' + a.n : 'Bài ' + a.les}</span><span class="wn"><strong>${esc(a.n ? lesName(a.les) : L[a.les][0])}</strong><small>${pageTxt(a.pages)}</small></span>
-      <span class="wq"><span><b>${d}/${n}</b> trang</span><i><u style="width:${d / n * 100}%"></u></i></span><span class="wst ${s ? 'ok' : ''}">${s ? (a.done ? '✓ Đã chữa' : '✓ Đã nộp') : d ? 'Đang làm' : 'Chưa làm'}</span></button>
+      <span class="wq"><span><b>${d}/${n}</b> trang</span><i><u style="width:${d / n * 100}%"></u></i></span><span class="wst ${s ? 'ok' : ''}">${s ? (a.done ? '✓ Đã chữa' : a.may ? `✓ Đã chấm, sai ${a.may.sai} chỗ` : '✓ Đã nộp') : d ? 'Đang làm' : 'Chưa làm'}</span></button>
       ${T() ? `<button class="lsw" role="switch" aria-checked="${!!a.ans}" data-l="ans" data-id="${a.id}"><i></i>Cho xem đáp án</button><button class="lic" data-l="undo-give" data-id="${a.id}" aria-label="Bỏ lần giao này" title="Bỏ giao">✕</button>` : `<span class="wans">${a.ans ? 'Có đáp án' : 'Chưa mở đáp án'}</span>`}</div>`; }).join('') + '</div>' + more(as.length, shown.length);
 }
 /* Màn hình chọn trang để giao */
@@ -464,7 +464,7 @@ const offOf = b => (BOOKS.find(x => x.id === b) || {}).offset || 0;
 function workBar(){
   const a = R['asg:' + V.id], s = sent(a), mk = V.mode === 'mark', b = V.q('[data-v2=send]');
   V.pen = mk || (!s && !(REMOTE && isTeacher()));
-  V.q('.lvh p').innerHTML = `${a.n ? 'Buổi ' + a.n + ', ' : ''}${mk && !s ? 'Bảo chưa nộp, đã làm <b>' + doneP(a) + '</b> trên ' + a.pages.length : (s ? 'đã nộp ' : '') + '<b>' + a.pages.length + '</b>'} trang${!mk && a.done ? ', chị đã chữa' : ''}`;
+  V.q('.lvh p').innerHTML = `${a.n ? 'Buổi ' + a.n + ', ' : ''}${mk && !s ? 'Bảo chưa nộp, đã làm <b>' + doneP(a) + '</b> trên ' + a.pages.length : (s ? 'đã nộp ' : '') + '<b>' + a.pages.length + '</b>'} trang${!mk && a.done ? ', chị đã chữa' : a.may && !a.done ? `, đã chấm: sai <b>${a.may.sai}</b> chỗ, xem chữ đỏ` : ''}`;
   b.textContent = mk ? (a.done ? '✓ Đã chữa' : 'Chữa xong') : s ? '✓ Đã nộp' : 'Nộp bài'; b.disabled = !mk && !!s; b.hidden = mk && !s;
   V.q('.ltools').hidden = !V.pen; V.q('[data-v2=key]').hidden = !mk && !a.ans; if (!mk && !a.ans) V.q('.lvans').hidden = true;
   V.items.forEach(it => it.el.classList.toggle('ro', !V.pen));
@@ -707,7 +707,7 @@ function setup(x, st){ x.lineCap = x.lineJoin = 'round'; x.strokeStyle = x.fillS
 function seg(x, st, i){ const a = st.p; x.lineWidth = Math.max(4, st.w * (.5 + a[i + 2] / 100)); x.beginPath(); x.moveTo(a[i - 3], a[i - 2]); x.lineTo(a[i], a[i + 1]); x.stroke(); }
 function stroke(x, st){
   const a = st.p; setup(x, st);
-  if (st.t) { x.font = `${st.s}px "Be Vietnam Pro", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`; x.textBaseline = 'middle'; x.fillText(st.t, a[0], a[1], W - a[0] - 20); x.globalAlpha = 1; return; } // chữ gõ bằng bàn phím
+  if (st.t) { x.font = `${st.s}px "Be Vietnam Pro", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`; x.textBaseline = 'middle'; if (st.c === 'red') { x.lineWidth = st.s * .22; x.strokeStyle = 'rgba(255,255,255,.9)'; x.strokeText(st.t, a[0], a[1], W - a[0] - 20); } x.fillText(st.t, a[0], a[1], W - a[0] - 20); x.globalAlpha = 1; return; } // chữ gõ bằng bàn phím
   if (a.length <= 3) { x.beginPath(); x.arc(a[0], a[1], st.w / 2, 0, 7); x.fill(); }
   else if (st.c === 'hl') { x.lineWidth = st.w; x.beginPath(); x.moveTo(a[0], a[1]); for (let i = 3; i < a.length; i += 3) x.lineTo(a[i], a[i + 1]); x.stroke(); }
   else for (let i = 3; i < a.length; i += 3) seg(x, st, i);
